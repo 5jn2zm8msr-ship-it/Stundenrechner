@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stundenrechner</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stunden">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#3a3a3a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ececec,#121212);--card:light-dark(#fff,#1e1e1e);--ink:light-dark(#1c1c1c,#ececec);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d6d6d6,#363636);--acc:light-dark(#3a3a3a,#d0d0d0);--red:light-dark(#d2302a,#ff5a4e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:grid;place-items:start center;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card{width:100%;max-width:440px;background:var(--card);border-radius:18px;padding:24px 22px 26px;box-shadow:0 1px 0 var(--line),0 18px 40px -20px rgba(0,0,0,.3);position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--acc)}
+h1{font-size:32px;line-height:1.05;margin:6px 0 4px;font-weight:800}
+.sub{color:var(--mute);margin:0 0 22px;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+input[type=time]{width:100%;font-weight:700;font-size:22px;font-family:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:54px}
+input[type=time]:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-color:var(--acc)}
+.pause{display:flex;align-items:center;gap:10px;margin:16px 0 0;font-size:15px;cursor:pointer;min-height:44px}
+.pause input{width:22px;height:22px;accent-color:var(--acc)}
+.res{margin-top:20px;border-top:2px dashed var(--line);padding-top:20px;text-align:center}
+.big{font-size:clamp(56px,18vw,84px);font-weight:800;line-height:1;color:var(--ink);white-space:nowrap}
+.big.empty{color:var(--line)}
+.dec{margin-top:8px;color:var(--mute);font-size:16px;white-space:nowrap}
+.note{margin-top:10px;font-size:14px;color:var(--mute);min-height:1.4em}
+.detail{display:grid;grid-template-columns:auto auto;justify-content:center;gap:2px 16px;margin-top:14px;font-size:14px;color:var(--mute)}
+.detail span:nth-child(even){text-align:right;color:var(--ink);font-weight:700;white-space:nowrap}
+.btns{display:flex;gap:10px;margin-top:20px}
+button{flex:1;min-height:46px;border-radius:12px;font-weight:700;font-size:15px;font-family:inherit;cursor:pointer;border:2px solid var(--acc);background:transparent;color:var(--acc)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ziel{margin-top:20px;border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.ziel p{margin:0;font-size:15px}
+.ziel strong{font-size:34px;color:var(--red);white-space:nowrap}
+.zrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.zrow input{width:72px;font-weight:700;font-size:18px;font-family:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Stundenrechner</h1>
+  <p class="sub">Kommen und Gehen eintragen, 1 h Mittag wird abgezogen.</p>
+  <div class="row">
+    <div><label for="k">Kommen</label><input type="time" id="k" value="08:00"></div>
+    <div><label for="g">Gehen</label><input type="time" id="g" value="17:00"></div>
+  </div>
+  <label class="pause"><input type="checkbox" id="p" checked> 1 h Mittagspause abziehen</label>
+  <div class="ziel" aria-live="polite">
+    <div class="zrow"><label for="z" style="margin:0">Ziel-Arbeitszeit</label><input type="number" id="z" value="10" min="0.5" max="16" step="0.25" inputmode="decimal"> h</div>
+    <p id="zt">Für 10 h Arbeit kommen um <strong id="zk">–</strong></p>
+  </div>
+  <div class="res" aria-live="polite">
+    <div class="big" id="out">–</div>
+    <div class="dec" id="dec"></div>
+    <div class="detail" id="det"></div>
+    <div class="note" id="note"></div>
+  </div>
+  <div class="btns"><button id="reset" type="button">Zurücksetzen</button></div>
+</main>
+<script>
+{
+const k=document.getElementById('k'),g=document.getElementById('g'),p=document.getElementById('p');
+const out=document.getElementById('out'),dec=document.getElementById('dec'),det=document.getElementById('det'),note=document.getElementById('note');
+const z=document.getElementById('z'),zk=document.getElementById('zk'),zt=document.getElementById('zt');
+const toMin=v=>{if(!v)return null;const[h,m]=v.split(':').map(Number);return h*60+m};
+const fmt=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
+const pad=n=>String(n).padStart(2,'0');
+const save=()=>{try{localStorage.setItem('stdr',JSON.stringify({k:k.value,g:g.value,p:p.checked,z:z.value}))}catch(e){}};
+const ziel=()=>{
+  const b=toMin(g.value),h=parseFloat(String(z.value).replace(',','.'));
+  if(b==null||!(h>0)){zk.textContent='–';return null}
+  const need=Math.round(h*60)+(p.checked?60:0);
+  const m=((b-need)%1440+1440)%1440;
+  const s=pad(Math.floor(m/60))+':'+pad(m%60);
+  zt.firstChild.textContent='Für '+String(h).replace('.',',')+' h Arbeit'+(p.checked?' (+ 1 h Mittag)':'')+' kommen um ';
+  zk.textContent=s;return s;
+};
+const calc=()=>{
+  ziel();
+  const a=toMin(k.value),b=toMin(g.value);
+  note.textContent='';
+  if(a==null||b==null){out.textContent='–';out.classList.add('empty');dec.textContent='';det.innerHTML='';return}
+  let anw=b-a;
+  if(anw<0){anw+=1440;note.textContent='Gehen liegt vor Kommen, gerechnet über Mitternacht.'}
+  const pause=p.checked?Math.min(60,anw):0;
+  const net=anw-pause;
+  out.classList.remove('empty');
+  out.textContent=Math.floor(net/60)+':'+pad(net%60)+' h';
+  dec.textContent=(net/60).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' Stunden';
+  det.innerHTML='<span>Anwesend</span><span>'+fmt(anw)+'</span><span>Pause</span><span>− '+fmt(pause)+'</span><span>Gearbeitet</span><span>'+fmt(net)+'</span>';
+  if(!note.textContent&&p.checked&&anw<60)note.textContent='Anwesenheit kürzer als die Pause.';
+  save();
+};
+try{const s=JSON.parse(localStorage.getItem('stdr')||'null');if(s){if(s.z)z.value=s.z;if(s.k)k.value=s.k;if(s.g)g.value=s.g;p.checked=s.p!==false}}catch(e){}
+[k,g].forEach(el=>el.addEventListener('input',calc));
+p.addEventListener('change',calc);
+z.addEventListener('input',calc);
+document.getElementById('reset').addEventListener('click',()=>{k.value='08:00';g.value='17:00';p.checked=true;z.value=10;calc()});
+calc();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
