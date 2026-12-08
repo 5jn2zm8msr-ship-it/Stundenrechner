@@ -46,10 +46,10 @@ input[type=time].auto{color:var(--red);border-color:var(--red)}
 <body>
 <main class="card">
   <h1>Stundenrechner</h1>
-  <p class="sub">Gehen eintragen: Kommen erscheint rot für deine Ziel-Arbeitszeit. 1 h Mittag wird abgezogen.</p>
+  <p class="sub">Kommen oder Gehen eintragen, die andere Zeit erscheint rot für deine Ziel-Arbeitszeit. 1 h Mittag wird abgezogen.</p>
   <div class="row">
-    <div><label for="k">Kommen</label><input type="time" id="k" value="08:00"></div>
-    <div><label for="g">Gehen</label><input type="time" id="g" value="17:00"></div>
+    <div><label for="k">Kommen</label><input type="time" id="k" value=""></div>
+    <div><label for="g">Gehen</label><input type="time" id="g" value=""></div>
   </div>
   <label class="pause"><input type="checkbox" id="p" checked> 1 h Mittagspause abziehen</label>
   <div class="ziel" aria-live="polite">
@@ -71,20 +71,19 @@ const z=document.getElementById('z');
 const toMin=v=>{if(!v)return null;const[h,m]=v.split(':').map(Number);return h*60+m};
 const fmt=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
 const pad=n=>String(n).padStart(2,'0');
-const save=()=>{try{localStorage.setItem('stdr',JSON.stringify({k:k.value,g:g.value,p:p.checked,z:z.value,a:k.classList.contains('auto')}))}catch(e){}};
-const ziel=()=>{
-  const b=toMin(g.value),h=parseFloat(String(z.value).replace(',','.'));
-  if(b==null||!(h>0))return null;
-  const need=Math.round(h*60)+(p.checked?60:0);
-  const m=((b-need)%1440+1440)%1440;
-  const s=pad(Math.floor(m/60))+':'+pad(m%60);
-  return s;
+const save=()=>{try{localStorage.setItem('stdr',JSON.stringify({d:today(),k:k.value,g:g.value,p:p.checked,z:z.value,ak:k.classList.contains('auto'),ag:g.classList.contains('auto')}))}catch(e){}};
+const need=()=>{const h=parseFloat(String(z.value).replace(',','.'));return h>0?Math.round(h*60)+(p.checked?60:0):null};
+const hm=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
+const fill=()=>{
+  const n=need();
+  if(k.classList.contains('auto')){const b=toMin(g.value);k.value=(b!=null&&n!=null)?hm(b-n):''}
+  if(g.classList.contains('auto')){const a=toMin(k.value);g.value=(a!=null&&n!=null)?hm(a+n):''}
 };
 const calc=()=>{
-  if(k.classList.contains('auto')){const s=ziel();if(s)k.value=s}
+  fill();
   const a=toMin(k.value),b=toMin(g.value);
   note.textContent='';
-  if(a==null||b==null){out.textContent='–';out.classList.add('empty');dec.textContent='';det.innerHTML='';return}
+  if(a==null||b==null){out.textContent='–';out.classList.add('empty');dec.textContent='';det.innerHTML='';save();return}
   let anw=b-a;
   if(anw<0){anw+=1440;note.textContent='Gehen liegt vor Kommen, gerechnet über Mitternacht.'}
   const pause=p.checked?Math.min(60,anw):0;
@@ -96,12 +95,19 @@ const calc=()=>{
   if(!note.textContent&&p.checked&&anw<60)note.textContent='Anwesenheit kürzer als die Pause.';
   save();
 };
-try{const s=JSON.parse(localStorage.getItem('stdr')||'null');if(s){if(s.z)z.value=s.z;if(s.k)k.value=s.k;if(s.g)g.value=s.g;p.checked=s.p!==false;k.classList.toggle('auto',!!s.a)}}catch(e){}
-k.addEventListener('input',()=>{k.classList.remove('auto');calc()});
-g.addEventListener('input',()=>{k.classList.add('auto');calc()});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const typed=(x,o)=>{
+  x.classList.remove('auto');
+  if(!x.value){if(o.classList.contains('auto')){o.value='';o.classList.remove('auto')}}
+  else if(!o.value||o.classList.contains('auto'))o.classList.add('auto');
+  calc();
+};
+try{const s=JSON.parse(localStorage.getItem('stdr')||'null');if(s){if(s.z)z.value=s.z;p.checked=s.p!==false;if(s.d===today()){k.value=s.k||'';g.value=s.g||'';k.classList.toggle('auto',!!s.ak);g.classList.toggle('auto',!!s.ag)}}}catch(e){}
+k.addEventListener('input',()=>typed(k,g));
+g.addEventListener('input',()=>typed(g,k));
 p.addEventListener('change',calc);
 z.addEventListener('input',calc);
-document.getElementById('reset').addEventListener('click',()=>{k.value='08:00';g.value='17:00';p.checked=true;z.value=10;k.classList.remove('auto');calc()});
+document.getElementById('reset').addEventListener('click',()=>{k.value='';g.value='';k.classList.remove('auto');g.classList.remove('auto');calc()});
 calc();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
