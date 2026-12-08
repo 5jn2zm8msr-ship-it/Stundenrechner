@@ -38,7 +38,7 @@ button{flex:1;min-height:46px;border-radius:12px;font-weight:700;font-size:15px;
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .ziel{margin-top:20px;border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
 .ziel p{margin:0;font-size:15px}
-.ziel strong{font-size:34px;color:var(--red);white-space:nowrap}
+input[type=time].auto{color:var(--red);border-color:var(--red)}
 .zrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
 .zrow input{width:72px;font-weight:700;font-size:18px;font-family:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;padding:8px;min-height:44px}
 </style>
@@ -46,7 +46,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <body>
 <main class="card">
   <h1>Stundenrechner</h1>
-  <p class="sub">Kommen und Gehen eintragen, 1 h Mittag wird abgezogen.</p>
+  <p class="sub">Gehen eintragen: Kommen erscheint rot für deine Ziel-Arbeitszeit. 1 h Mittag wird abgezogen.</p>
   <div class="row">
     <div><label for="k">Kommen</label><input type="time" id="k" value="08:00"></div>
     <div><label for="g">Gehen</label><input type="time" id="g" value="17:00"></div>
@@ -54,7 +54,6 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   <label class="pause"><input type="checkbox" id="p" checked> 1 h Mittagspause abziehen</label>
   <div class="ziel" aria-live="polite">
     <div class="zrow"><label for="z" style="margin:0">Ziel-Arbeitszeit</label><input type="number" id="z" value="10" min="0.5" max="16" step="0.25" inputmode="decimal"> h</div>
-    <p id="zt">Für 10 h Arbeit kommen um <strong id="zk">–</strong></p>
   </div>
   <div class="res" aria-live="polite">
     <div class="big" id="out">–</div>
@@ -68,22 +67,21 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 {
 const k=document.getElementById('k'),g=document.getElementById('g'),p=document.getElementById('p');
 const out=document.getElementById('out'),dec=document.getElementById('dec'),det=document.getElementById('det'),note=document.getElementById('note');
-const z=document.getElementById('z'),zk=document.getElementById('zk'),zt=document.getElementById('zt');
+const z=document.getElementById('z');
 const toMin=v=>{if(!v)return null;const[h,m]=v.split(':').map(Number);return h*60+m};
 const fmt=m=>Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
 const pad=n=>String(n).padStart(2,'0');
-const save=()=>{try{localStorage.setItem('stdr',JSON.stringify({k:k.value,g:g.value,p:p.checked,z:z.value}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('stdr',JSON.stringify({k:k.value,g:g.value,p:p.checked,z:z.value,a:k.classList.contains('auto')}))}catch(e){}};
 const ziel=()=>{
   const b=toMin(g.value),h=parseFloat(String(z.value).replace(',','.'));
-  if(b==null||!(h>0)){zk.textContent='–';return null}
+  if(b==null||!(h>0))return null;
   const need=Math.round(h*60)+(p.checked?60:0);
   const m=((b-need)%1440+1440)%1440;
   const s=pad(Math.floor(m/60))+':'+pad(m%60);
-  zt.firstChild.textContent='Für '+String(h).replace('.',',')+' h Arbeit'+(p.checked?' (+ 1 h Mittag)':'')+' kommen um ';
-  zk.textContent=s;return s;
+  return s;
 };
 const calc=()=>{
-  ziel();
+  if(k.classList.contains('auto')){const s=ziel();if(s)k.value=s}
   const a=toMin(k.value),b=toMin(g.value);
   note.textContent='';
   if(a==null||b==null){out.textContent='–';out.classList.add('empty');dec.textContent='';det.innerHTML='';return}
@@ -98,11 +96,12 @@ const calc=()=>{
   if(!note.textContent&&p.checked&&anw<60)note.textContent='Anwesenheit kürzer als die Pause.';
   save();
 };
-try{const s=JSON.parse(localStorage.getItem('stdr')||'null');if(s){if(s.z)z.value=s.z;if(s.k)k.value=s.k;if(s.g)g.value=s.g;p.checked=s.p!==false}}catch(e){}
-[k,g].forEach(el=>el.addEventListener('input',calc));
+try{const s=JSON.parse(localStorage.getItem('stdr')||'null');if(s){if(s.z)z.value=s.z;if(s.k)k.value=s.k;if(s.g)g.value=s.g;p.checked=s.p!==false;k.classList.toggle('auto',!!s.a)}}catch(e){}
+k.addEventListener('input',()=>{k.classList.remove('auto');calc()});
+g.addEventListener('input',()=>{k.classList.add('auto');calc()});
 p.addEventListener('change',calc);
 z.addEventListener('input',calc);
-document.getElementById('reset').addEventListener('click',()=>{k.value='08:00';g.value='17:00';p.checked=true;z.value=10;calc()});
+document.getElementById('reset').addEventListener('click',()=>{k.value='08:00';g.value='17:00';p.checked=true;z.value=10;k.classList.remove('auto');calc()});
 calc();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
